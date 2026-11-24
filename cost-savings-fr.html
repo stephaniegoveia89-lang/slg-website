@@ -341,11 +341,53 @@
   .bar-legend{ display:flex; flex-wrap:wrap; gap:8px 20px; margin-top:12px; font-size:12.5px; color:rgba(252,254,252,0.78); justify-content:center; }
   .bar-legend i{ display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:7px; vertical-align:-1px; }
   .bar-legend b{ color:var(--ivory); font-weight:600; margin-left:4px; }
+
+  .calc-cta{ margin-top:36px; text-align:center; }
+
+  /* ---------- Access gate (pop-up) ---------- */
+  .gate{ display:none; }
+  .js.gate-locked .gate{ display:flex; position:fixed; inset:0; z-index:200; align-items:center; justify-content:center; padding:20px; background:rgba(30,43,39,0.55); backdrop-filter:blur(3px); }
+  .js.gate-locked body{ overflow:hidden; }
+  .js.gate-locked main, .js.gate-locked footer, .js.gate-locked header{ filter:blur(6px); pointer-events:none; user-select:none; }
+  .gate-box{ width:100%; max-width:460px; max-height:calc(100vh - 40px); overflow-y:auto; background:var(--ivory); border-radius:16px; border-top:4px solid var(--gold); box-shadow:0 24px 60px rgba(0,0,0,0.25); padding:36px 32px 30px; }
+  .gate-box h2{ font-size:26px; line-height:1.25; margin-top:12px; }
+  .gate-box .gate-sub{ margin-top:12px; font-size:15px; color:var(--sage); }
+  .gate-form{ margin-top:22px; gap:14px; }
+  .gate-form .field label{ color:var(--sage); }
+  .gate-form .field input{ background:var(--white); border:1.5px solid #cdd8d3; color:var(--charcoal); }
+  .gate-form .field input:focus{ outline:none; border-color:var(--forest); box-shadow:0 0 0 3px rgba(40,120,94,0.12); }
+  .gate-form .btn{ justify-content:center; width:100%; margin-top:4px; }
+  .gate-note{ font-size:12px; color:var(--sage); line-height:1.55; }
+  .gate-error{ display:none; font-size:13px; color:#C85A46; }
+  .gate-back{ display:inline-block; margin-top:14px; font-size:12.5px; color:var(--forest); text-decoration:underline; }
+  @media (max-width:720px){ .gate-box{ padding:28px 22px 24px; } .gate-box h2{ font-size:22px; } }
   .nav-links a{ white-space:nowrap; }
 </style>
-<script>document.documentElement.classList.add('js');</script>
+<script>
+document.documentElement.classList.add('js');
+(function(){ var ok = false; try { ok = localStorage.getItem('slgCalcAccess') === '1'; } catch(e){} if (!ok) document.documentElement.classList.add('gate-locked'); })();
+</script>
 </head>
 <body>
+
+<!-- ================= ACCESS GATE ================= -->
+<div class="gate" id="gate" role="dialog" aria-modal="true" aria-labelledby="gateTitle">
+  <div class="gate-box">
+    <p class="eyebrow">Calculateur d'économies</p>
+    <h2 id="gateTitle">Découvrez ce que votre fonctionnement actuel vous coûte vraiment</h2>
+    <p class="gate-sub">Entrez votre nom et votre courriel pour ouvrir le calculateur. Ça prend environ une minute, et vos chiffres restent sur cette page.</p>
+    <form class="gate-form" id="gateForm" action="https://formspree.io/f/xzdllrnw" method="POST" novalidate>
+      <input type="hidden" name="_subject" value="Nouvelle inscription au calculateur d'économies">
+      <input type="hidden" name="source" value="Cost savings calculator (FR)">
+      <div class="field"><label for="gname">Nom complet</label><input type="text" id="gname" name="name" autocomplete="name" required></div>
+      <div class="field"><label for="gemail">Courriel</label><input type="email" id="gemail" name="email" autocomplete="email" required></div>
+      <p class="gate-error" id="gateError">Veuillez entrer votre nom et un courriel valide.</p>
+      <button type="submit" class="btn btn-primary" id="gateBtn">Ouvrir le calculateur</button>
+      <p class="gate-note">J'utiliserai votre nom et votre courriel uniquement pour faire un suivi sur votre expérience. Aucune de vos données ne sera jamais partagée ni vendue. Les données que vous entrez sur cette page et vos résultats ne sont jamais transmis à SLG Solutions ni à qui que ce soit, sauf si vous choisissez de les envoyer avec une demande d'appel.</p>
+    </form>
+    <a href="index-fr.html" class="gate-back">Retour à l'accueil</a>
+  </div>
+</div>
 
 <header>
   <nav class="nav">
@@ -434,6 +476,7 @@
           <div class="caveat"><b>Une note sur le fonctionnement&nbsp;:</b> les pertes de productivité sont fixées à seulement 10&nbsp;%. Les gains de temps sont plafonnés bien en deçà de ce que vivent bien des organisations. Les effets sur les équipes sous le niveau de direction sont exclus, tout comme les coûts qui s'accumulent, quand une décision retardée en bloque trois autres. Le coût réel de ces problèmes est probablement plus élevé que ce que vous voyez ici.</div>
         </div>
       </div>
+      <div class="calc-cta"><a href="#contact" class="btn btn-primary js-book-call">Réserver un appel stratégique</a></div>
     </div>
   </section>
 
@@ -920,6 +963,53 @@ navLinks.querySelectorAll('a').forEach(a => a.addEventListener('click', () => {
   navLinks.classList.remove('open');
   menuToggle.setAttribute('aria-expanded', 'false');
 }));
+
+/* =========================================================
+   Access gate: name + email before the calculator opens
+   ========================================================= */
+(function accessGate(){
+  const root = document.documentElement;
+  const gForm = document.getElementById('gateForm');
+  const gName = document.getElementById('gname');
+  const gEmail = document.getElementById('gemail');
+  const gErr = document.getElementById('gateError');
+  const gBtn = document.getElementById('gateBtn');
+  const btnText = gBtn.textContent;
+  const sendingText = 'Ouverture...';
+  const errorText = 'Veuillez entrer votre nom et un courriel valide.';
+
+  function unlock(name, email){
+    root.classList.remove('gate-locked');
+    try { localStorage.setItem('slgCalcAccess', '1'); } catch(e){}
+    // Pre-fill the contact form so they don't type it twice
+    const fn = document.getElementById('fname'), fe = document.getElementById('femail');
+    if (fn && name && !fn.value) fn.value = name;
+    if (fe && email && !fe.value) fe.value = email;
+    const first = document.getElementById('directors');
+    if (first) first.focus({ preventScroll:true });
+  }
+
+  if (!root.classList.contains('gate-locked')) return;
+  setTimeout(() => gName.focus(), 50);
+
+  gForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const name = gName.value.trim(), email = gEmail.value.trim();
+    if (!name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){
+      gErr.textContent = errorText; gErr.style.display = 'block'; return;
+    }
+    gErr.style.display = 'none';
+    gBtn.disabled = true; gBtn.textContent = sendingText;
+    fetch(gForm.action, { method:'POST', body:new FormData(gForm), headers:{ 'Accept':'application/json' } })
+      .catch(() => {})
+      .finally(() => {
+        // Open the calculator even if the network hiccups, so a real visitor is never stuck
+        if (typeof gtag === 'function') gtag('event', 'generate_lead', { method:'calculator_gate' });
+        gBtn.disabled = false; gBtn.textContent = btnText;
+        unlock(name, email);
+      });
+  });
+})();
 
 const form = document.getElementById('contactForm');
 const success = document.getElementById('formSuccess');
